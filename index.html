@@ -111,6 +111,7 @@ button{cursor:pointer}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;list-style:none;margin:8px 0 0;padding:0}
 .grid li{display:flex;flex-direction:column;background:#fffaf0;border-radius:12px;overflow:hidden;min-width:0}
 .grid .pic{height:170px;background:#fff3d6 center/cover;display:grid;place-items:center;color:var(--soft);font-size:.88rem}
+.grid .none{height:44px}
 .grid .t{padding:10px 12px 0;flex:1;overflow-wrap:anywhere;line-height:1.3}
 .grid .t b,.grid .t span{display:block}
 .grid .t span{margin-top:4px;font-size:.88rem;color:var(--soft)}
@@ -120,10 +121,10 @@ button{cursor:pointer}
 </style>
 <section class="fits" id="fits"><div class="in">
 <h2>My outfits</h2>
-<p class="note" id="ohow">Copy a listing's link in Vinted and paste it here. Add a screenshot above first to save its picture and color too.</p>
+<p class="note" id="ohow">Copy an item's link, or a whole message from Claude, and paste it here. Every link in it is saved. Add a screenshot above first to save its picture and color too.</p>
 <div class="link">
-<input id="olink" type="text" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="Vinted link" aria-label="Vinted link">
-<button id="opaste" type="button">Paste</button><button id="osave" type="button">Save outfit</button>
+<input id="olink" type="text" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="Link or message" aria-label="Item link, or a message with links">
+<button id="opaste" type="button">Paste</button><button id="osave" type="button">Save</button>
 </div>
 <p id="omsg" role="status"></p>
 <ul class="grid" id="olist"></ul>
@@ -254,22 +255,30 @@ $("max").oninput=e=>{S.max=e.target.value;draw()};
 const db=new Promise((ok,no)=>{const q=indexedDB.open("warm-spring",1);q.onupgradeneeded=()=>q.result.createObjectStore("outfits",{keyPath:"id"});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
 db.catch(()=>{});
 async function store(mode,run){const t=(await db).transaction("outfits",mode),q=run(t.objectStore("outfits"));return new Promise((ok,no)=>{t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})}
-function vinted(text){
-  for(const m of String(text||"").match(/https?:\/\/[^\s<>"]+/g)||[])try{
-    const u=new URL(m);if(/^(www\.)?vinted\.(com|co\.uk|[a-z]{2})$/.test(u.hostname))return "https://"+u.hostname+u.pathname;
+// Every item link in a pasted or shared message, once each: [{link, title}]. Reads "[name](link)" as well as bare links.
+function items(text){
+  const found=new Map();
+  for(const m of String(text||"").matchAll(/(?:\[([^\[\]]*)\]\(\s*<?)?(https?:\/\/[^\s<>"()\[\]]+)/g))try{
+    const u=new URL(m[2].replace(/[.,;:!?*_'’”]+$/,""));u.protocol="https:";u.hash="";
+    if(/(^|\.)vinted\.(com|co\.uk|[a-z]{2})$/.test(u.hostname)&&u.pathname.startsWith("/items/"))u.search="";
+    else for(const k of [...u.searchParams.keys()])if(k.startsWith("utm_"))u.searchParams.delete(k);
+    const name=(m[1]||"").replace(/[*_`]/g,"").trim();
+    if(!found.get(u.href))found.set(u.href,/^https?:/.test(name)?"":name.slice(0,120));
   }catch{}
-  return "";
+  return [...found].map(([link,name])=>({link,title:name||titleOf(link)}));
 }
 function titleOf(link){
-  const m=link.match(/\/items\/\d+-([^/]+)/);if(!m)return "Vinted item";
-  let t=m[1];try{t=decodeURIComponent(t)}catch{}
-  t=t.replace(/-+/g," ").trim();return t[0].toUpperCase()+t.slice(1);
+  const u=new URL(link),site=u.hostname.replace(/^www\./,"");
+  let t=u.pathname.split("/").filter(x=>/[a-z]{3}/i.test(x)&&!/^(items?|itm|products?|listing|catalog)$/i.test(x)).pop()||"";
+  try{t=decodeURIComponent(t)}catch{}
+  t=t.replace(/\.html?$/,"").replace(/^\d+-/,"").replace(/[-_+]+/g," ").trim();
+  return t?t[0].toUpperCase()+t.slice(1,120):"Item from "+site;
 }
 function say(text,undo){$("omsg").textContent=text;if(undo){const b=mk("button","Undo");b.type="button";b.onclick=undo;$("omsg").append(b)}}
 async function drawFits(){
   const all=(await store("readonly",s=>s.getAll())).sort((a,b)=>b.t-a.t);
   $("olist").replaceChildren(...all.map(o=>{
-    const li=mk("li"),pic=mk("div",o.photo?null:"No picture","pic"),t=mk("div",null,"t"),a=mk("div",null,"a"),x=mk("button","Remove");
+    const li=mk("li"),pic=mk("div",o.photo?null:"No picture",o.photo?"pic":"pic none"),t=mk("div",null,"t"),a=mk("div",null,"a"),x=mk("button","Remove");
     if(o.photo)pic.style.backgroundImage=`url("${o.photo}")`;
     t.append(mk("b",o.title));if(o.look)t.append(mk("span",o.look));
     if(o.link){const l=mk("a","Open");l.href=o.link;l.target="_blank";l.rel="noopener";l.setAttribute("aria-label","Open "+o.title);a.append(l)}
@@ -279,19 +288,31 @@ async function drawFits(){
   }));
 }
 $("osave").onclick=async()=>{
-  const raw=$("olink").value.trim(),link=vinted(raw),photo=!$("cv").hidden;
-  if(raw&&!link)return say("That isn't a Vinted link. In Vinted, open the item and use Share, then copy the link.");
-  if(!link&&!photo)return say("Paste a Vinted link or choose a photo above first.");
+  const raw=$("olink").value.trim(),photo=!$("cv").hidden;let list=items(raw);
+  if(raw&&!list.length)return say("There's no link in that. Copy an item's link, or a whole message with links in it.");
+  if(!raw&&!photo)return say("Paste a link or choose a photo above first.");
   $("osave").disabled=true; // so a second tap can't reuse this photo
+  let already=0;
   try{
-    await store("readwrite",s=>s.put({id:Date.now()+"-"+Math.random().toString(36).slice(2,7),link,title:link?titleOf(link):"Saved photo",photo:photo?$("can").toDataURL("image/jpeg",.8):"",look:photo?look:"",t:Date.now()}));
+    const have=new Set((await store("readonly",s=>s.getAll())).map(o=>o.link)),n=list.length;
+    // One link with a photo is a new look at that item, so it's kept even if the link is there already.
+    if(!(photo&&n===1))list=list.filter(o=>!have.has(o.link));
+    already=n-list.length;
+    if(!n)list=[{link:"",title:"Saved photo"}];
+    const one=photo&&list.length===1&&n<2,t=Date.now();
+    if(list.length)await store("readwrite",s=>{let q;list.forEach((o,i)=>q=s.put({id:t+"-"+i+Math.random().toString(36).slice(2,7),...o,photo:one?$("can").toDataURL("image/jpeg",.8):"",look:one?look:"",t:t-i}));return q});
+    if(one)$("cv").hidden=$("ver").hidden=$("vn").hidden=true;
   }catch{return say("It couldn't be saved. Your phone may be low on space.")}
   finally{$("osave").disabled=false}
-  $("olink").value="";$("cv").hidden=$("ver").hidden=$("vn").hidden=true;
-  await drawFits();say("Saved.");navigator.storage?.persist?.();
+  $("olink").value="";
+  await drawFits();
+  say((list.length?"Saved"+(list.length>1?" "+list.length+" items":"")+".":"")+(already?(list.length?" ":"")+(already>1?already+" were":"One was")+" already here.":""));
+  navigator.storage?.persist?.();
 };
+function ready(){const n=items($("olink").value).length;say(n>1?"Found "+n+" items. Tap Save to keep them.":"")}
+$("olink").oninput=ready;
 $("opaste").onclick=async()=>{
-  try{const t=await navigator.clipboard.readText();$("olink").value=vinted(t)||t.trim().slice(0,500);say($("olink").value?"":"Nothing is copied yet.")}
+  try{const t=(await navigator.clipboard.readText()).trim();$("olink").value=t.slice(0,50000);t?ready():say("Nothing is copied yet.")}
   catch{$("olink").focus();say("Press and hold in the box, then choose Paste.")}
 };
 // Android: the service worker leaves what was shared from Vinted here.
@@ -299,9 +320,9 @@ async function takeShared(){
   const box=await caches.open("warm-spring-share"),info=await box.match("info"),pic=await box.match("photo");
   if(!info)return;
   await box.delete("info");await box.delete("photo");
-  const text=await info.text(),link=vinted(text);
-  $("olink").value=link;if(pic)openPhoto(await pic.blob());
-  say(link||pic?"Shared from Vinted. Tap Save outfit to keep it.":"That share had no Vinted link or picture in it.");
+  const text=await info.text(),n=items(text).length;
+  $("olink").value=n?text:"";if(pic)openPhoto(await pic.blob());
+  say(n>1?"Found "+n+" items. Tap Save to keep them.":n||pic?"Got it. Tap Save to keep it.":"That share had no link or picture in it.");
   (pic?document.querySelector(".chk"):$("fits")).scrollIntoView();
 }
 
@@ -319,7 +340,7 @@ function start(){
 start();
 drawFits().catch(()=>say("Saved outfits aren't available in this browser window."));
 if("caches" in window)takeShared().catch(()=>{});
-if(/Android/.test(navigator.userAgent))$("ohow").textContent="In Vinted, open an item, tap Share and choose Warm Spring. Or paste its link here. Add a screenshot above first to save its picture and color too.";
+if(/Android/.test(navigator.userAgent))$("ohow").textContent="Share an item to Warm Spring, or paste its link or a whole message from Claude here. Every link in it is saved. Add a screenshot above first to save its picture and color too.";
 navigator.serviceWorker?.register("sw.js").catch(()=>{});
 }
 </script>
