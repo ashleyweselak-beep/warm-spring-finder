@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Warm spring finder</title>
+<meta name="claude:search" content="Builds filtered Vinted searches for clothes in a warm spring (primavera quente) palette. One button searches every palette color and natural fiber at once, with optional type, size and price filters. Also checks whether the color in a listing photo suits the palette.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffd166">
+<meta name="apple-mobile-web-app-title" content="Warm Spring">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{--ink:#3b2413;--soft:#75553d;--line:#ecd3a4;--paper:#fffaf0;--sun:#ffd166;--teal:#00697a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 Figtree,system-ui,sans-serif;color-scheme:light}
+.in{max-width:760px;margin:0 auto;padding:28px 16px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(2.1rem,9vw,3.4rem);line-height:1;font-weight:800;letter-spacing:-.03em;text-wrap:balance}
+h2{font-size:1.3rem;line-height:1.2;font-weight:800;letter-spacing:-.01em}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.note{color:var(--soft);font-size:.94rem}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--sun)}
+.top p{margin:10px 0 20px;max-width:36em}
+.sw{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.sw button{border:0;border-radius:10px;min-height:76px;padding:8px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;font-weight:600;font-size:.84rem;line-height:1.1;color:#2e1a0c}
+.sw i{width:20px;height:20px;border-radius:50%;border:2px solid #2e1a0c;display:block}
+.sw [aria-pressed=false]{opacity:.55}
+.sw [aria-pressed=true] i{background:#2e1a0c;box-shadow:inset 0 0 0 3px #fffaf0}
+@media(min-width:640px){.sw{grid-template-columns:repeat(6,1fr)}.sw button{min-height:92px}}
+</style>
+<header class="top"><div class="in">
+<h1>Warm spring finder</h1>
+<p>One tap searches Vinted for all your colors in any natural fiber, newest first. Tap a color to leave it out.</p>
+<div class="sw" id="colors" role="group" aria-label="Colors"></div>
+</div></header>
+<div class="zone">
+
+<style>
+.opts{display:grid;gap:20px}
+.opts h2{font-size:1rem;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;padding:0 15px;border-radius:22px;border:1.5px solid var(--line);background:#fff}
+.chips [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.two{display:grid;gap:20px}
+@media(min-width:640px){.two{grid-template-columns:auto 1fr}}
+.price{display:flex;align-items:center;gap:6px}
+.price input{width:110px;height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;background:#fff}
+</style>
+<style>
+.bar{position:sticky;top:0;z-index:2;background:var(--sun);border-bottom:1px solid #e5b03f}
+.bar>div{max-width:760px;margin:0 auto;padding:10px 16px}
+#go{display:flex;flex-direction:column;justify-content:center;min-height:60px;padding:8px 18px;border-radius:12px;background:var(--teal);color:#fff;text-decoration:none;text-align:center;line-height:1.25}
+#go b{font-size:1.12rem}
+#go span{font-size:.88rem}
+#go:not([href]){background:#6b5a48}
+</style>
+<div class="bar"><div><a id="go" target="_blank" rel="noopener"><b id="g1"></b><span id="g2"></span></a></div></div>
+<section class="in opts" aria-label="Filters">
+<div><h2>Type of clothing</h2><div class="chips" id="pieces" role="group" aria-label="Type of clothing"></div></div>
+<div><h2>Fibers</h2><div class="chips" id="fibers" role="group" aria-label="Fibers"></div></div>
+<div class="two">
+<div><h2>Sizes</h2><div class="chips" id="sizes" role="group" aria-label="Sizes"></div></div>
+<div><h2><label for="max">Top price</label></h2><div class="price"><span>$</span><input id="max" type="number" inputmode="numeric" min="1" placeholder="Any"></div></div>
+</div>
+</section>
+
+</div>
+
+<style>
+.chk{background:#ffe3cf}
+.chk .note{margin:6px 0 14px}
+.pick{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:10px;background:var(--ink);color:#fff;font-weight:600;cursor:pointer}
+.pick:focus-within{outline:3px solid var(--teal);outline-offset:2px}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.cv{position:relative;margin-top:14px;width:fit-content;max-width:100%}
+.cv canvas{display:block;max-width:100%;height:auto;border-radius:10px;cursor:crosshair}
+.dot{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #2e1a0c;pointer-events:none}
+.ver{display:grid;grid-template-columns:64px 1fr;gap:14px;align-items:center;margin-top:14px;min-height:64px}
+.ver>span{height:64px;border-radius:10px}
+.ver b{display:block;font-size:1.15rem}
+[hidden]{display:none!important}
+</style>
+<section class="chk"><div class="in">
+<h2>Check a listing's color</h2>
+<p class="note">Add a screenshot, then tap the fabric. Your photo stays on this device.</p>
+<label class="pick"><span>Choose a photo</span><input id="file" type="file" accept="image/*"></label>
+<p class="note" id="ferr" role="alert" hidden>That file didn't open as a picture. Try a screenshot instead.</p>
+<div class="cv" id="cv" hidden><canvas id="can" tabindex="0" role="img" aria-label="Your photo. Tap the fabric, or use the arrow keys to move the marker."></canvas><div class="dot" id="dot"></div></div>
+<div class="ver" id="ver" aria-live="polite" hidden><span id="vs"></span><div><b id="vt"></b><span id="vd"></span></div></div>
+<p class="note" id="vn" style="margin-bottom:0" hidden>Photo lighting shifts color, so try a couple of spots away from shadows.</p>
+</div></section>
+
+<style>
+.fits{background:#cdeee4}
+.fits .note{margin:6px 0 14px;color:#3d4f3f}
+.link{display:flex;flex-wrap:wrap;gap:8px}
+.link input{flex:1 1 220px;min-width:0;height:48px;border:1.5px solid #8cc9b8;border-radius:10px;padding:0 12px;background:#fff}
+.link button{min-height:48px;padding:0 18px;border-radius:10px;border:1.5px solid var(--ink);background:none;font-weight:600}
+#osave{flex:1 1 100%;background:var(--teal);border-color:var(--teal);color:#fff}
+#omsg{margin:10px 0 0;min-height:1.5em}
+#omsg button{border:0;background:none;padding:10px;font-weight:600;text-decoration:underline}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;list-style:none;margin:8px 0 0;padding:0}
+.grid li{display:flex;flex-direction:column;background:#fffaf0;border-radius:12px;overflow:hidden;min-width:0}
+.grid .pic{height:170px;background:#fff3d6 center/cover;display:grid;place-items:center;color:var(--soft);font-size:.88rem}
+.grid .t{padding:10px 12px 0;flex:1;overflow-wrap:anywhere;line-height:1.3}
+.grid .t b,.grid .t span{display:block}
+.grid .t span{margin-top:4px;font-size:.88rem;color:var(--soft)}
+.grid .a{display:flex;justify-content:space-between;padding:0 4px}
+.grid .a a,.grid .a button{min-height:44px;padding:0 8px;display:flex;align-items:center;border:0;background:none;color:var(--teal);font-weight:600;font-size:.92rem;text-decoration:none}
+.grid .a button{color:var(--soft)}
+</style>
+<section class="fits" id="fits"><div class="in">
+<h2>My outfits</h2>
+<p class="note" id="ohow">Copy a listing's link in Vinted and paste it here. Add a screenshot above first to save its picture and color too.</p>
+<div class="link">
+<input id="olink" type="text" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="Vinted link" aria-label="Vinted link">
+<button id="opaste" type="button">Paste</button><button id="osave" type="button">Save outfit</button>
+</div>
+<p id="omsg" role="status"></p>
+<ul class="grid" id="olist"></ul>
+</div></section>
+
+<style>
+.msg textarea{width:100%;min-height:92px;margin:10px 0;padding:12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;resize:vertical}
+.msg button{min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--ink);background:none;font-weight:600}
+</style>
+<section class="in msg">
+<h2><label for="ask">Ask the seller about polyester</label></h2>
+<textarea id="ask" readonly>Hi! Could you send a photo of the fabric tag? Is there any polyester in the fabric or the lining? Thank you!</textarea>
+<button id="copy" type="button">Copy message</button>
+</section>
+
+<script>
+{
+const COLORS=[["Coral","#ff7f5e",22],["Apricot","#ffbf94",21],["Orange","#fb8a2e",11],["Mustard","#e3a92f",29],["Yellow","#ffdf6b",8],["Red","#ee5a3f",7],["Cream","#fff3d6",20],["Beige","#d8b080",4],["Turquoise","#35c4bd",17],["Mint","#a5e3c8",30],["Green","#8cc152",10]];
+const PIECES=[["All clothing",4],["Sweaters",13],["Tops",12],["Dresses",10],["Skirts",11],["Pants",9],["Coats & jackets",1037],["Blazers",8]];
+const FIBERS=[["Cashmere",123],["Wool",46],["Merino",121],["Alpaca",122],["Mohair",152],["Silk",49],["Linen",146],["Cotton",44]];
+const SIZES=[["XS",2],["S",3],["M",4],["L",5],["XL",6]];
+const $=id=>document.getElementById(id);
+const KEY="warm-spring-finder-2";
+const DEF={v:2,colors:COLORS.map(c=>c[0]),piece:"All clothing",fibers:FIBERS.map(f=>f[0]),sizes:["M","L"],max:""};
+let S={...DEF};
+
+function link(s){
+  const p=["catalog[]="+PIECES.find(x=>x[0]===s.piece)[1]];
+  for(const c of COLORS)if(s.colors.includes(c[0]))p.push("color_ids[]="+c[2]);
+  for(const f of FIBERS)if(s.fibers.includes(f[0]))p.push("material_ids[]="+f[1]);
+  for(const z of SIZES)if(s.sizes.includes(z[0]))p.push("size_ids[]="+z[1]);
+  if(Number(s.max)>0)p.push("price_to="+Number(s.max),"currency=USD");
+  p.push("order=newest_first");
+  return "https://www.vinted.com/catalog?"+p.join("&");
+}
+
+function lch(r,g,b){
+  const f=v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4};
+  const R=f(r),G=f(g),B=f(b),t=v=>v>.008856?Math.cbrt(v):7.787*v+16/116;
+  const x=t((.4124*R+.3576*G+.1805*B)/.9505),y=t(.2126*R+.7152*G+.0722*B),z=t((.0193*R+.1192*G+.9505*B)/1.089);
+  const L=116*y-16,a=500*(x-y),bb=200*(y-z);
+  return {L,a,b:bb,C:Math.hypot(a,bb),h:(Math.atan2(bb,a)*180/Math.PI+360)%360};
+}
+function verdict(r,g,b){
+  const {L,b:bb,C,h}=lch(r,g,b),Y="Yes, this suits you",M="Borderline",N="Not your palette";
+  if(L<25)return[N,"It's very dark. Warm brown or camel is kinder than black."];
+  if(C<9){
+    if(L>85)return bb>3?[Y,"A soft, warm off-white."]:[M,"It's a cool or stark white. Ivory works better."];
+    return bb>5&&L>60?[M,"A quiet beige. Better with a brighter color near your face."]:[N,"It reads gray, and your palette is warm and clear."];
+  }
+  if(h>=28&&h<112){
+    if(L<38)return[N,"The warmth is right, but it's too deep. That's closer to autumn."];
+    if(C<20)return L>=80?[Y,"Light and warm."]:[M,"Warm, but muted. Look for something clearer."];
+    if(L<48&&C<55)return[M,"Warm, but on the deep side. Easier as pants than near your face."];
+    return[Y,"Warm and clear, just right."];
+  }
+  if(h>=112&&h<150)return L>=52&&C>=35?[Y,"A fresh, yellow-based green."]:[M,"The green is a little dull or deep. Brighter is better."];
+  if(h>=150&&h<225)return L>=55&&C>=18?[Y,"Turquoise and aqua are the blues that work for you."]:[M,"A deep or muted blue-green. A lighter turquoise is better."];
+  if(h>=15&&h<28)return L>=58&&C>=35?[Y,"A coral pink with enough warmth."]:[M,"It leans a bit blue for a warm palette."];
+  if(h>=225&&h<300)return[N,"It's a cool blue. Try turquoise or aqua instead."];
+  return[N,"It's a cool pink or purple. Try coral or salmon instead."];
+}
+function nearest(r,g,b){
+  const q=lch(r,g,b);
+  return COLORS.map(c=>{const n=parseInt(c[1].slice(1),16),p=lch(n>>16,n>>8&255,n&255);return[c[0],Math.hypot(q.L-p.L,q.a-p.a,q.b-p.b)]}).sort((x,y)=>x[1]-y[1])[0][0];
+}
+
+function mk(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function group(id,names,key,multi){
+  const box=$(id);
+  for(const n of names){
+    const b=mk("button",n);b.type="button";b.dataset.n=n;
+    b.onclick=()=>{S[key]=multi?(S[key].includes(n)?S[key].filter(x=>x!==n):[...S[key],n]):n;draw()};
+    box.append(b);
+  }
+}
+function draw(){
+  for(const [id,key] of [["colors","colors"],["pieces","piece"],["fibers","fibers"],["sizes","sizes"]])
+    for(const b of $(id).querySelectorAll("[data-n]"))b.setAttribute("aria-pressed",Array.isArray(S[key])?S[key].includes(b.dataset.n):S[key]===b.dataset.n);
+  const nc=S.colors.length,nf=S.fibers.length,go=$("go"),all=$("all");
+  all.setAttribute("aria-pressed",nc===COLORS.length);
+  if(nc&&nf){
+    const what=S.piece==="All clothing"?"clothing":S.piece.toLowerCase();
+    go.href=link(S);
+    $("g1").textContent="Search Vinted for "+what;
+    $("g2").textContent=(nc===COLORS.length?"All my colors":nc===1?S.colors[0]:nc+" colors")+", "+(nf===FIBERS.length?"any natural fiber":nf<3?S.fibers.join(" or ").toLowerCase():nf+" fibers")+(S.sizes.length?", "+SIZES.map(z=>z[0]).filter(z=>S.sizes.includes(z)).join(" or "):"");
+  }else{go.removeAttribute("href");$("g1").textContent=nc?"Pick at least one fiber":"Pick at least one color";$("g2").textContent=""}
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}
+}
+
+let pos={x:.5,y:.5},look=null;
+function sample(){
+  const c=$("can"),x=Math.round(pos.x*(c.width-1)),y=Math.round(pos.y*(c.height-1)),k=Math.max(3,Math.round(c.width/90));
+  const x0=Math.max(0,x-k),y0=Math.max(0,y-k),w=Math.min(c.width-x0,2*k+1),h=Math.min(c.height-y0,2*k+1);
+  const d=c.getContext("2d",{willReadFrequently:true}).getImageData(x0,y0,w,h).data;
+  let r=0,g=0,b=0;const n=d.length/4;
+  for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2]}
+  r=Math.round(r/n);g=Math.round(g/n);b=Math.round(b/n);
+  $("dot").style.left=pos.x*100+"%";$("dot").style.top=pos.y*100+"%";
+  const v=verdict(r,g,b);
+  $("vs").style.background=`rgb(${r},${g},${b})`;$("vt").textContent=v[0];
+  $("vd").textContent=v[1]+(v[0][0]==="Y"?" Closest to "+nearest(r,g,b).toLowerCase()+".":"");
+  $("ver").hidden=$("vn").hidden=false;
+  look=v[0];
+}
+function openPhoto(f){
+  const u=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{
+    const c=$("can"),q=Math.min(1,700/im.naturalWidth,560/im.naturalHeight);
+    c.width=Math.max(1,Math.round(im.naturalWidth*q));c.height=Math.max(1,Math.round(im.naturalHeight*q));
+    const x=c.getContext("2d",{willReadFrequently:true});x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+    URL.revokeObjectURL(u);$("ferr").hidden=true;$("cv").hidden=false;pos={x:.5,y:.5};sample();
+  };
+  im.onerror=()=>{URL.revokeObjectURL(u);$("ferr").hidden=false};
+  im.src=u;
+}
+$("file").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)openPhoto(f)};
+$("can").onclick=e=>{const r=$("can").getBoundingClientRect(),k=v=>Math.min(1,Math.max(0,v));pos={x:k((e.clientX-r.left)/r.width),y:k((e.clientY-r.top)/r.height)};sample()};
+$("can").onkeydown=e=>{const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!m)return;e.preventDefault();pos={x:Math.min(1,Math.max(0,pos.x+m[0]*.03)),y:Math.min(1,Math.max(0,pos.y+m[1]*.03))};sample()};
+$("copy").onclick=async()=>{
+  let ok=false;
+  try{await navigator.clipboard.writeText($("ask").value);ok=true}catch{$("ask").focus();$("ask").select();try{ok=document.execCommand("copy")}catch{}}
+  $("copy").textContent=ok?"Copied":"Selected, now copy it";setTimeout(()=>$("copy").textContent="Copy message",2500);
+};
+$("max").oninput=e=>{S.max=e.target.value;draw()};
+
+// Saved outfits: {id, link, title, photo (small JPEG data URL), look, t}, kept on this device in IndexedDB.
+const db=new Promise((ok,no)=>{const q=indexedDB.open("warm-spring",1);q.onupgradeneeded=()=>q.result.createObjectStore("outfits",{keyPath:"id"});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+db.catch(()=>{});
+async function store(mode,run){const t=(await db).transaction("outfits",mode),q=run(t.objectStore("outfits"));return new Promise((ok,no)=>{t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})}
+function vinted(text){
+  for(const m of String(text||"").match(/https?:\/\/[^\s<>"]+/g)||[])try{
+    const u=new URL(m);if(/^(www\.)?vinted\.(com|co\.uk|[a-z]{2})$/.test(u.hostname))return "https://"+u.hostname+u.pathname;
+  }catch{}
+  return "";
+}
+function titleOf(link){
+  const m=link.match(/\/items\/\d+-([^/]+)/);if(!m)return "Vinted item";
+  let t=m[1];try{t=decodeURIComponent(t)}catch{}
+  t=t.replace(/-+/g," ").trim();return t[0].toUpperCase()+t.slice(1);
+}
+function say(text,undo){$("omsg").textContent=text;if(undo){const b=mk("button","Undo");b.type="button";b.onclick=undo;$("omsg").append(b)}}
+async function drawFits(){
+  const all=(await store("readonly",s=>s.getAll())).sort((a,b)=>b.t-a.t);
+  $("olist").replaceChildren(...all.map(o=>{
+    const li=mk("li"),pic=mk("div",o.photo?null:"No picture","pic"),t=mk("div",null,"t"),a=mk("div",null,"a"),x=mk("button","Remove");
+    if(o.photo)pic.style.backgroundImage=`url("${o.photo}")`;
+    t.append(mk("b",o.title));if(o.look)t.append(mk("span",o.look));
+    if(o.link){const l=mk("a","Open");l.href=o.link;l.target="_blank";l.rel="noopener";l.setAttribute("aria-label","Open "+o.title);a.append(l)}
+    x.type="button";x.setAttribute("aria-label","Remove "+o.title);
+    x.onclick=async()=>{await store("readwrite",s=>s.delete(o.id));await drawFits();say("Removed.",async()=>{await store("readwrite",s=>s.put(o));await drawFits();say("It's back.")})};
+    a.append(x);li.append(pic,t,a);return li;
+  }));
+}
+$("osave").onclick=async()=>{
+  const raw=$("olink").value.trim(),link=vinted(raw),photo=!$("cv").hidden;
+  if(raw&&!link)return say("That isn't a Vinted link. In Vinted, open the item and use Share, then copy the link.");
+  if(!link&&!photo)return say("Paste a Vinted link or choose a photo above first.");
+  $("osave").disabled=true; // so a second tap can't reuse this photo
+  try{
+    await store("readwrite",s=>s.put({id:Date.now()+"-"+Math.random().toString(36).slice(2,7),link,title:link?titleOf(link):"Saved photo",photo:photo?$("can").toDataURL("image/jpeg",.8):"",look:photo?look:"",t:Date.now()}));
+  }catch{return say("It couldn't be saved. Your phone may be low on space.")}
+  finally{$("osave").disabled=false}
+  $("olink").value="";$("cv").hidden=$("ver").hidden=$("vn").hidden=true;
+  await drawFits();say("Saved.");navigator.storage?.persist?.();
+};
+$("opaste").onclick=async()=>{
+  try{const t=await navigator.clipboard.readText();$("olink").value=vinted(t)||t.trim().slice(0,500);say($("olink").value?"":"Nothing is copied yet.")}
+  catch{$("olink").focus();say("Press and hold in the box, then choose Paste.")}
+};
+// Android: the service worker leaves what was shared from Vinted here.
+async function takeShared(){
+  const box=await caches.open("warm-spring-share"),info=await box.match("info"),pic=await box.match("photo");
+  if(!info)return;
+  await box.delete("info");await box.delete("photo");
+  const text=await info.text(),link=vinted(text);
+  $("olink").value=link;if(pic)openPhoto(await pic.blob());
+  say(link||pic?"Shared from Vinted. Tap Save outfit to keep it.":"That share had no Vinted link or picture in it.");
+  (pic?document.querySelector(".chk"):$("fits")).scrollIntoView();
+}
+
+function start(){
+  let old=null;
+  try{old=JSON.parse(localStorage.getItem(KEY))}catch{}
+  if(old&&Array.isArray(old.colors)&&Array.isArray(old.fibers)&&Array.isArray(old.sizes)&&PIECES.some(p=>p[0]===old.piece))S={...DEF,...old};
+  group("colors",COLORS.map(c=>c[0]),"colors",true);
+  COLORS.forEach((c,i)=>{const b=$("colors").children[i];b.style.background=c[1];b.prepend(document.createElement("i"))});
+  const all=mk("button","All colors");all.type="button";all.id="all";all.style.background="#fffaf0";all.prepend(document.createElement("i"));
+  all.onclick=()=>{S.colors=S.colors.length===COLORS.length?[]:COLORS.map(c=>c[0]);draw()};$("colors").append(all);
+  group("pieces",PIECES.map(p=>p[0]),"piece",false);group("fibers",FIBERS.map(f=>f[0]),"fibers",true);group("sizes",SIZES.map(s=>s[0]),"sizes",true);
+  $("max").value=S.max;draw();
+}
+start();
+drawFits().catch(()=>say("Saved outfits aren't available in this browser window."));
+if("caches" in window)takeShared().catch(()=>{});
+if(/Android/.test(navigator.userAgent))$("ohow").textContent="In Vinted, open an item, tap Share and choose Warm Spring. Or paste its link here. Add a screenshot above first to save its picture and color too.";
+navigator.serviceWorker?.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
